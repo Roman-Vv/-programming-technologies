@@ -13,30 +13,33 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.vasiliev.mysecondtestappspringboot.exception.UnsupportedCodeException;
 import ru.vasiliev.mysecondtestappspringboot.exception.ValidationFailedException;
 import ru.vasiliev.mysecondtestappspringboot.model.*;
+import ru.vasiliev.mysecondtestappspringboot.service.ModifyRequestService; // НОВОЕ
 import ru.vasiliev.mysecondtestappspringboot.service.ModifyResponseService;
 import ru.vasiliev.mysecondtestappspringboot.service.ValidationService;
-import java.util.Date;
 import ru.vasiliev.mysecondtestappspringboot.util.DateTimeUtil;
 
+import java.util.Date;
 
-@Slf4j // Аннотация для логирования
+@Slf4j
 @RestController
 public class MyController {
 
     private final ValidationService validationService;
     private final ModifyResponseService modifyResponseService;
+    private final ModifyRequestService modifyRequestService; 
 
     @Autowired
     public MyController(ValidationService validationService,
-                        @Qualifier("ModifySystemTimeResponseService") ModifyResponseService modifyResponseService) {
+                        @Qualifier("ModifySystemTimeResponseService") ModifyResponseService modifyResponseService,
+                        @Qualifier("ModifySourceRequestService") ModifyRequestService modifyRequestService) { // НОВОЕ
         this.validationService = validationService;
         this.modifyResponseService = modifyResponseService;
+        this.modifyRequestService = modifyRequestService;
     }
 
     @PostMapping("/feedback")
     public ResponseEntity<Response> feedback(@Valid @RequestBody Request request, BindingResult bindingResult) {
 
-        // Логируем входящий запрос (INFO)
         log.info("Received request: {}", request);
 
         Response response = Response.builder()
@@ -56,7 +59,6 @@ public class MyController {
             }
 
         } catch (ValidationFailedException e) {
-            // Логируем ошибку (ERROR)
             log.error("Validation failed: {}", e.getMessage());
             response.setCode(Codes.FAILED);
             response.setErrorCode(ErrorCodes.VALIDATION_EXCEPTION);
@@ -78,7 +80,9 @@ public class MyController {
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
 
-        // Изменяем ответ перед отправкой (вызываем сервис)
+        // НОВОЕ: Отправляем запрос во второй сервис (на порт 8084)
+        modifyRequestService.modify(request);
+
         response = modifyResponseService.modify(response);
         log.info("Sending response: {}", response);
 
